@@ -1,14 +1,287 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+use std::{
+    ffi::{c_uchar, c_void},
+    fmt::Display,
+};
+
+// BAD 14983af3 (heap corruption)
+// OK  037b688e
+
+unsafe extern "C" {
+    fn initAndResetChip() -> *mut c_void;
+    fn destroyChip(state: *mut c_void);
+    fn readAddressBus(state: *mut c_void) -> u16;
+    fn readDataBus(state: *mut c_void) -> u8;
+    fn writeDataBus(state: *mut c_void, d: u8);
+    fn readRW(state: *mut c_void) -> c_uchar;
+    fn readA(state: *mut c_void) -> u8;
+    fn readX(state: *mut c_void) -> u8;
+    fn readY(state: *mut c_void) -> u8;
+    fn readP(state: *mut c_void) -> u8;
+    fn readIR(state: *mut c_void) -> u8;
+    fn readSP(state: *mut c_void) -> u8;
+    fn readPC(state: *mut c_void) -> u16;
+    fn isNodeHigh(state: *mut c_void, nn: u16) -> c_uchar;
+    fn setNode(state: *mut c_void, nn: u16, s: c_uchar);
+    fn step(state: *mut c_void) -> c_uchar;
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub trait Mem {
+    fn read(&self, addr: u16) -> u8;
+    fn write(&mut self, addr: u16, data: u8);
+}
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
+impl Mem for [u8; 65536] {
+    fn read(&self, addr: u16) -> u8 {
+        self[addr as usize]
     }
+
+    fn write(&mut self, addr: u16, data: u8) {
+        self[addr as usize] = data;
+    }
+}
+
+pub struct Regs {
+    pub pc: u16,
+    pub a: u8,
+    pub x: u8,
+    pub y: u8,
+    pub sp: u8,
+    pub p: u8,
+}
+
+pub struct Chip(*mut c_void);
+
+impl Chip {
+    pub fn new(mem: &mut impl Mem, regs: Option<Regs>) -> Self {
+        let mut chip = unsafe { Self(initAndResetChip()) };
+        if chip.0.is_null() {
+            panic!("initAndResetChip returned null");
+        }
+        if let Some(regs) = regs {
+            assert!(regs.pc < 0xff00);
+            let mut init_mem = [0u8; 65536];
+            #[rustfmt::skip]
+            init_mem[0xff00..0xff10].copy_from_slice(&[
+                /* LDY #y  */ 0xa0, regs.y,
+                /* LDX #sp */ 0xa2, regs.sp,
+                /* TXS     */ 0x9a,
+                /* LDX #x  */ 0xa2, regs.x,
+                /* LDA #p  */ 0xa9, regs.p,
+                /* PHA     */ 0x48,
+                /* LDA #a  */ 0xa9, regs.a,
+                /* PLP     */ 0x28,
+                /* JMP #pc */ 0x4c, regs.pc as u8, (regs.pc >> 8) as u8
+            ]);
+            init_mem[0xfffd] = 0xff;
+            init_mem[regs.pc as usize] = mem.read(regs.pc);
+            for _ in 0..62 {
+                chip.step(&mut init_mem);
+            }
+        } else {
+            for _ in 0..18 {
+                chip.step(mem);
+            }
+        }
+        chip
+    }
+
+    pub fn step(&mut self, mem: &mut impl Mem) {
+        unsafe {
+            if step(self.0) != 0 {
+                let addr = readAddressBus(self.0);
+                if self.write() {
+                    mem.write(addr, readDataBus(self.0));
+                } else {
+                    writeDataBus(self.0, mem.read(addr));
+                }
+            }
+        }
+    }
+
+    pub fn run_instruction(&mut self, mem: &mut impl Mem) {
+        debug_assert!(self.sync());
+        loop {
+            self.step(mem);
+            self.step(mem);
+            if self.sync() {
+                break;
+            }
+        }
+    }
+
+    pub fn addr(&self) -> u16 {
+        unsafe { readAddressBus(self.0) }
+    }
+
+    pub fn data(&self) -> u8 {
+        unsafe { readDataBus(self.0) }
+    }
+
+    pub fn write(&self) -> bool {
+        unsafe { readRW(self.0) == 0 }
+    }
+
+    pub fn intg(&self) -> bool {
+        unsafe { isNodeHigh(self.0, 1350) != 0 }
+    }
+
+    pub fn a(&self) -> u8 {
+        unsafe { readA(self.0) }
+    }
+
+    pub fn x(&self) -> u8 {
+        unsafe { readX(self.0) }
+    }
+
+    pub fn y(&self) -> u8 {
+        unsafe { readY(self.0) }
+    }
+
+    pub fn flags(&self) -> u8 {
+        unsafe { readP(self.0) }
+    }
+
+    pub fn op(&self) -> u8 {
+        unsafe { readIR(self.0) }
+    }
+
+    pub fn sp(&self) -> u8 {
+        unsafe { readSP(self.0) }
+    }
+
+    pub fn pc(&self) -> u16 {
+        unsafe { readPC(self.0) }
+    }
+
+    pub fn sync(&self) -> bool {
+        unsafe { isNodeHigh(self.0, 539) != 0 }
+    }
+
+    pub fn res(&self) -> bool {
+        unsafe { isNodeHigh(self.0, 159) == 0 }
+    }
+
+    pub fn set_res(&mut self, s: bool) {
+        unsafe {
+            setNode(self.0, 159, !s as c_uchar);
+        }
+    }
+
+    pub fn nmi(&self) -> bool {
+        unsafe { isNodeHigh(self.0, 1297) == 0 }
+    }
+
+    pub fn set_nmi(&mut self, s: bool) {
+        unsafe {
+            setNode(self.0, 1297, !s as c_uchar);
+        }
+    }
+
+    pub fn irq(&self) -> bool {
+        unsafe { isNodeHigh(self.0, 103) == 0 }
+    }
+
+    pub fn set_irq(&mut self, s: bool) {
+        unsafe {
+            setNode(self.0, 103, !s as c_uchar);
+        }
+    }
+
+    pub fn rdy(&self) -> bool {
+        unsafe { isNodeHigh(self.0, 89) == 0 }
+    }
+
+    pub fn set_rdy(&mut self, s: bool) {
+        unsafe {
+            setNode(self.0, 89, !s as c_uchar);
+        }
+    }
+
+    pub fn display_flags(&self) -> String {
+        let flags = self.flags();
+        format!(
+            "{}{}--{}{}{}{}",
+            if flags & 0b10000000 != 0 { "N" } else { "n" },
+            if flags & 0b01000000 != 0 { "V" } else { "v" },
+            if flags & 0b00001000 != 0 { "D" } else { "d" },
+            if flags & 0b00000100 != 0 { "I" } else { "i" },
+            if flags & 0b00000010 != 0 { "Z" } else { "z" },
+            if flags & 0b00000001 != 0 { "C" } else { "c" },
+        )
+    }
+
+    pub fn display_state(&self) -> String {
+        let active_states = unsafe {
+            [
+                isNodeHigh(self.0, 1536) == 0, // clock1
+                isNodeHigh(self.0, 156) == 0,  // clock2
+                isNodeHigh(self.0, 971) == 0,  // t2
+                isNodeHigh(self.0, 1567) == 0, // t3
+                isNodeHigh(self.0, 690) == 0,  // t4
+                isNodeHigh(self.0, 909) == 0,  // t5
+                isNodeHigh(self.0, 1481) != 0, // VEC1
+            ]
+        };
+        ["T0", "T1", "T2", "T3", "T4", "T5", "T6"]
+            .iter()
+            .zip(active_states)
+            .filter(|&(_, active)| active)
+            .map(|(&s, _)| s)
+            .collect::<Vec<_>>()
+            .join("+")
+    }
+}
+
+impl Drop for Chip {
+    fn drop(&mut self) {
+        unsafe {
+            destroyChip(self.0);
+        }
+    }
+}
+
+impl Display for Chip {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} {}{}{}{} {} {:04x} {:02x} {} {:02x} {:04x} {:02x} {:02x} {:02x} {:02x} {} {}",
+            if self.sync() { "S" } else { "s" },
+            if self.res() { "R" } else { "r" },
+            if self.nmi() { "N" } else { "n" },
+            if self.irq() { "I" } else { "i" },
+            if self.rdy() { "*" } else { "," },
+            if self.write() { "W" } else { "R" },
+            self.addr(),
+            self.data(),
+            if self.intg() { "!" } else { "." },
+            self.op(),
+            self.pc(),
+            self.a(),
+            self.x(),
+            self.y(),
+            self.sp(),
+            self.display_flags(),
+            self.display_state()
+        )
+    }
+}
+
+#[test]
+fn test_chip() {
+    let mut mem = [0u8; 65536];
+    mem[0] = 0xa9;
+    mem[1] = 0x55;
+    let mut cpu = Chip::new(
+        &mut mem,
+        Some(Regs {
+            pc: 0,
+            a: 0x11,
+            x: 0,
+            y: 0,
+            sp: 0xc0,
+            p: 0,
+        }),
+    );
+    cpu.run_instruction(&mut mem);
+    assert_eq!(0x55, cpu.a());
 }
