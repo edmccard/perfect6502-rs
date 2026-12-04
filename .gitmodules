@@ -1,3 +1,0 @@
-[submodule "src/c"]
-	path = src/c
-	url = https://github.com/mist64/perfect6502.git
