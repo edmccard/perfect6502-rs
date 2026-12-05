@@ -3,7 +3,7 @@
 //!
 //! # Examples
 //! ```
-//! use perfect6502::Chip;
+//! use perfect6502_rs::{node, Chip};
 //!
 //! let mut mem = [0u8; 65536];
 //!
@@ -13,7 +13,27 @@
 //!
 //! let mut cpu = Chip::new(&mut mem, None);
 //! cpu.run_instruction(&mut mem);
+//!
+//! // to show a basic trace of the signals, buses, and registers
+//! println!("{}", cpu);
+//!
 //! assert_eq!(0x55, cpu.a());
+//!
+//! // you can use `node_values` with the names from `node`` to create custom
+//! // traces.
+//! assert_eq!(
+//!     0x55,
+//!     cpu.node_values(&[
+//!         node::A0,
+//!         node::A1,
+//!         node::A2,
+//!         node::A3,
+//!         node::A4,
+//!         node::A5,
+//!         node::A6,
+//!         node::A7
+//!     ])
+//! );
 //! ```
 //!
 //! # Building
@@ -22,7 +42,7 @@
 //! this library and built via `build.rs`/`cc`.
 
 use std::{
-    ffi::{c_uchar, c_void},
+    ffi::{c_int, c_uchar, c_void},
     fmt::Display,
 };
 
@@ -44,6 +64,7 @@ unsafe extern "C" {
     fn readSP(state: *mut c_void) -> u8;
     fn readPC(state: *mut c_void) -> u16;
     fn isNodeHigh(state: *mut c_void, nn: u16) -> c_uchar;
+    fn readNodes(state: *mut c_void, count: c_int, nodelist: *const u16) -> c_int;
     fn setNode(state: *mut c_void, nn: u16, s: c_uchar);
     fn step(state: *mut c_void) -> c_uchar;
 }
@@ -81,6 +102,33 @@ pub struct Regs {
 }
 
 /// A 6502, simulated by the perfect6502 library.
+///
+/// # Testing other emulators against perfect6502
+///
+/// ## Comparing bus access
+///
+/// For emulators which run one cycle at a time, and which perform only one
+/// bus access per cycle, remember to call [Chip::step] twice for each cycle of
+/// the emulator under test before comparing the values on the address and data
+/// buses.
+///
+/// ## Comparing registers
+///
+/// When the 6502 performs a calculation that updates a register, the new value
+/// is transferred from the ALU output register back to the original register
+/// during the (first half-cycle of the) next full cycle.
+///
+/// Instead of expecting a full-cycle emulator to perform the cross-cycle
+/// accounting needed to handle this (which would practically turn it into a
+/// half-cycle emulator), it is best to only compare the register values at
+/// instruction boundaries[^real], [^runahead].
+///
+/// [^real]: <small>As long as the correct values are placed
+/// on the buses in each cycle, the actual mid-instruction register values
+/// would have no other observable effects on real hardware.</small>
+/// [^runahead]: <small>It may be possible (but complicated) to compare bus access,
+/// then run perfect6502 ahead by one half-cycle step, and then compare the registers;
+/// I have not tried this.</small>
 pub struct Chip(*mut c_void);
 
 impl Chip {
@@ -94,7 +142,8 @@ impl Chip {
     /// The 6502 will be ready to run phase 1 of the first cycle of the
     /// instruction as fetched by `mem.read[chip.pc]`.
     ///
-    /// [^init]: A=00, X=c0, Y=00, SP=bd, P=nv--dIZc
+    /// [^init]: The initial state reported by the bundled version of perfect6502
+    /// is A=00, X=c0, Y=00, SP=bd, P=nv--dIZc.
     pub fn new(mem: &mut impl Mem, regs: Option<Regs>) -> Self {
         let mut chip = unsafe { Self(initAndResetChip()) };
         if chip.0.is_null() {
@@ -148,7 +197,7 @@ impl Chip {
 
     /// Runs a complete instruction.
     ///
-    ///
+    /// That is, runs the 6502 from SYNC active to SYNC active.
     pub fn run_instruction(&mut self, mem: &mut impl Mem) {
         debug_assert!(self.sync());
         loop {
@@ -268,6 +317,15 @@ impl Chip {
         }
     }
 
+    /// The state of multiple nodes grouped into a single value.
+    ///
+    /// The return value has one bit per node, with `nodes[0]` contributing the
+    /// least-significant bit.
+    pub fn node_values(&self, nodes: &[u16]) -> u16 {
+        assert!(nodes.len() <= 16);
+        unsafe { readNodes(self.0, nodes.len() as c_int, nodes.as_ptr()) as u16 }
+    }
+
     /// A string representation of the status register in visual6502 format.
     ///
     /// E.g., `"nv--dizc"` or `"NV--DIZC"` for all flags clear or set.
@@ -346,6 +404,7 @@ impl Display for Chip {
     }
 }
 
+/// The node names used by visual6502.
 pub mod node;
 
 #[test]
@@ -356,4 +415,17 @@ fn test_chip() {
     let mut cpu = Chip::new(&mut mem, None);
     cpu.run_instruction(&mut mem);
     assert_eq!(0x55, cpu.a());
+    assert_eq!(
+        0x55,
+        cpu.node_values(&[
+            node::A0,
+            node::A1,
+            node::A2,
+            node::A3,
+            node::A4,
+            node::A5,
+            node::A6,
+            node::A7
+        ])
+    );
 }
