@@ -1,3 +1,26 @@
+//! A safe rust wrapper for the [perfect6502](https://github.com/mist64/perfect6502)
+//! library.
+//!
+//! # Examples
+//! ```
+//! use perfect6502::Chip;
+//!
+//! let mut mem = [0u8; 65536];
+//!
+//! // LDA #55
+//! mem[0] = 0xa9;
+//! mem[1] = 0x55;
+//!
+//! let mut cpu = Chip::new(&mut mem, None);
+//! cpu.run_instruction(&mut mem);
+//! assert_eq!(0x55, cpu.a());
+//! ```
+//!
+//! # Building
+//!
+//! A snapshot of the perfect6502 library (at commit `037b688e`) is bundled with
+//! this library and built via `build.rs`/`cc`.
+
 use std::{
     ffi::{c_uchar, c_void},
     fmt::Display,
@@ -25,21 +48,29 @@ unsafe extern "C" {
     fn step(state: *mut c_void) -> c_uchar;
 }
 
+/// The memory bus.
 pub trait Mem {
+    /// Called when the CPU performs a read access.
+    ///
+    /// The return value is placed on the CPU's data bus.
     fn read(&self, addr: u16) -> u8;
+    /// Called when the CPU performs a write access.
     fn write(&mut self, addr: u16, data: u8);
 }
 
 impl Mem for [u8; 65536] {
+    /// Returns `self[addr]`
     fn read(&self, addr: u16) -> u8 {
         self[addr as usize]
     }
 
+    /// Writes `data` to `self[addr]`
     fn write(&mut self, addr: u16, data: u8) {
         self[addr as usize] = data;
     }
 }
 
+/// Initial values for the CPU's registers.
 pub struct Regs {
     pub pc: u16,
     pub a: u8,
@@ -49,9 +80,21 @@ pub struct Regs {
     pub p: u8,
 }
 
+/// A 6502, simulated by the perfect6502 library.
 pub struct Chip(*mut c_void);
 
 impl Chip {
+    /// Initializes the 6502 and runs the reset sequence.
+    ///
+    /// If `regs` is `None`, the 6502's registers will have the values the
+    /// perfect6502 simulation settled on[^init], with the program counter
+    /// equal to the value of the reset vector (as returned from
+    /// `mem.read[0xfffc]` and `mem.read[0xfffd]`).
+    ///
+    /// The 6502 will be ready to run phase 1 of the first cycle of the
+    /// instruction as fetched by `mem.read[chip.pc]`.
+    ///
+    /// [^init]: A=00, X=c0, Y=00, SP=bd, P=nv--dIZc
     pub fn new(mem: &mut impl Mem, regs: Option<Regs>) -> Self {
         let mut chip = unsafe { Self(initAndResetChip()) };
         if chip.0.is_null() {
@@ -85,9 +128,13 @@ impl Chip {
         chip
     }
 
-    pub fn step(&mut self, mem: &mut impl Mem) {
+    /// Runs the 6502 for a single half-cycle.
+    ///
+    /// Returns `true` if the half-cycle was in phase 2.
+    pub fn step(&mut self, mem: &mut impl Mem) -> bool {
         unsafe {
-            if step(self.0) != 0 {
+            let phase_2 = step(self.0) != 0;
+            if phase_2 {
                 let addr = readAddressBus(self.0);
                 if self.write() {
                     mem.write(addr, readDataBus(self.0));
@@ -95,9 +142,13 @@ impl Chip {
                     writeDataBus(self.0, mem.read(addr));
                 }
             }
+            phase_2
         }
     }
 
+    /// Runs a complete instruction.
+    ///
+    ///
     pub fn run_instruction(&mut self, mem: &mut impl Mem) {
         debug_assert!(self.sync());
         loop {
@@ -109,96 +160,119 @@ impl Chip {
         }
     }
 
+    /// The address on the address bus.
     pub fn addr(&self) -> u16 {
         unsafe { readAddressBus(self.0) }
     }
 
+    /// The data on the data bus.
     pub fn data(&self) -> u8 {
         unsafe { readDataBus(self.0) }
     }
 
+    /// True during a write cycle.
     pub fn write(&self) -> bool {
         unsafe { readRW(self.0) == 0 }
     }
 
+    /// True if the interrupt sequence will run after the current instruction.
     pub fn intg(&self) -> bool {
         unsafe { isNodeHigh(self.0, 1350) != 0 }
     }
 
+    /// The accumulator.
     pub fn a(&self) -> u8 {
         unsafe { readA(self.0) }
     }
 
+    /// The X register.
     pub fn x(&self) -> u8 {
         unsafe { readX(self.0) }
     }
 
+    /// The Y register.
     pub fn y(&self) -> u8 {
         unsafe { readY(self.0) }
     }
 
-    pub fn flags(&self) -> u8 {
+    /// The status register.
+    pub fn p(&self) -> u8 {
         unsafe { readP(self.0) }
     }
 
-    pub fn op(&self) -> u8 {
+    /// The instruction register.
+    pub fn ir(&self) -> u8 {
         unsafe { readIR(self.0) }
     }
 
+    /// The stack pointer.
     pub fn sp(&self) -> u8 {
         unsafe { readSP(self.0) }
     }
 
+    /// The program counter.
     pub fn pc(&self) -> u16 {
         unsafe { readPC(self.0) }
     }
 
+    /// SYNC active.
     pub fn sync(&self) -> bool {
         unsafe { isNodeHigh(self.0, 539) != 0 }
     }
 
+    /// RES active.
     pub fn res(&self) -> bool {
         unsafe { isNodeHigh(self.0, 159) == 0 }
     }
 
+    /// Sets RES.
     pub fn set_res(&mut self, s: bool) {
         unsafe {
             setNode(self.0, 159, !s as c_uchar);
         }
     }
 
+    /// NMI active.
     pub fn nmi(&self) -> bool {
         unsafe { isNodeHigh(self.0, 1297) == 0 }
     }
 
+    /// Sets NMI.
     pub fn set_nmi(&mut self, s: bool) {
         unsafe {
             setNode(self.0, 1297, !s as c_uchar);
         }
     }
 
+    /// IRQ active.
     pub fn irq(&self) -> bool {
         unsafe { isNodeHigh(self.0, 103) == 0 }
     }
 
+    /// Sets IRQ.
     pub fn set_irq(&mut self, s: bool) {
         unsafe {
             setNode(self.0, 103, !s as c_uchar);
         }
     }
 
+    /// True when RDY is low.
     pub fn rdy(&self) -> bool {
         unsafe { isNodeHigh(self.0, 89) == 0 }
     }
 
+    /// Sets RDY low.
     pub fn set_rdy(&mut self, s: bool) {
         unsafe {
             setNode(self.0, 89, !s as c_uchar);
         }
     }
 
-    pub fn display_flags(&self) -> String {
-        let flags = self.flags();
+    /// A string representation of the status register in visual6502 format.
+    ///
+    /// E.g., `"nv--dizc"` or `"NV--DIZC"` for all flags clear or set.
+    pub fn display_p(&self) -> String {
+        let flags = self.p();
         format!(
             "{}{}--{}{}{}{}",
             if flags & 0b10000000 != 0 { "N" } else { "n" },
@@ -210,6 +284,7 @@ impl Chip {
         )
     }
 
+    /// A string corresponding to the "State" column of a visual6502 trace.
     pub fn display_state(&self) -> String {
         let active_states = unsafe {
             [
@@ -219,10 +294,9 @@ impl Chip {
                 isNodeHigh(self.0, 1567) == 0, // t3
                 isNodeHigh(self.0, 690) == 0,  // t4
                 isNodeHigh(self.0, 909) == 0,  // t5
-                isNodeHigh(self.0, 1481) != 0, // VEC1
             ]
         };
-        ["T0", "T1", "T2", "T3", "T4", "T5", "T6"]
+        ["T0", "T1", "T2", "T3", "T4", "T5"]
             .iter()
             .zip(active_states)
             .filter(|&(_, active)| active)
@@ -240,6 +314,12 @@ impl Drop for Chip {
     }
 }
 
+/// | SYNC | RES | NMI | IRQ | RDY | R/W | ADDR | DATA | INTG | IR | PC | A | X | Y | SP | P | state |
+/// | ---- | --- | --- | --- | --- | --- | ---- | ---- | ---- | -- | -- | - | - | - | -- | - | ----- |
+/// | `S`/`s`  | `R`/`r` | `N`/`n` | `I`/`i` | `*`/`,` | `R`/`W` | xxxx | xx   | `!`/`.`  | xx | xxxx| xx | xx| xx| xx| [^p] | [^state] |
+///
+/// [^p]: see [Chip::display_p].
+/// [^state]: see [Chip::display_state].
 impl Display for Chip {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -254,34 +334,26 @@ impl Display for Chip {
             self.addr(),
             self.data(),
             if self.intg() { "!" } else { "." },
-            self.op(),
+            self.ir(),
             self.pc(),
             self.a(),
             self.x(),
             self.y(),
             self.sp(),
-            self.display_flags(),
+            self.display_p(),
             self.display_state()
         )
     }
 }
+
+pub mod node;
 
 #[test]
 fn test_chip() {
     let mut mem = [0u8; 65536];
     mem[0] = 0xa9;
     mem[1] = 0x55;
-    let mut cpu = Chip::new(
-        &mut mem,
-        Some(Regs {
-            pc: 0,
-            a: 0x11,
-            x: 0,
-            y: 0,
-            sp: 0xc0,
-            p: 0,
-        }),
-    );
+    let mut cpu = Chip::new(&mut mem, None);
     cpu.run_instruction(&mut mem);
     assert_eq!(0x55, cpu.a());
 }
