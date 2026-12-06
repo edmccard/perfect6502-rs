@@ -207,11 +207,6 @@ unsigned nl_get_t_strong(void) { return t_strong; }
 unsigned nl_get_t_pullup(void) { return t_pullup; }
 unsigned nl_get_t_charge(void) { return t_charge; }
 
-void (*nl_trace_hook)(state_t *state, nodenum_t node, BOOL newv, simtime_t t) = NULL;
-const char *(*nl_node_name)(nodenum_t node) = NULL;
-void (*nl_eval_hook)(state_t *state, const nodenum_t *group, unsigned count,
-                     int strength, unsigned delay, simtime_t t) = NULL;
-
 static void
 delays_from_environment(void)
 {
@@ -534,10 +529,6 @@ evaluate_node(state_t *state, nodenum_t n)
 		else
 			event_schedule(state, m, target, delay);
 	}
-
-	if (nl_eval_hook)
-		nl_eval_hook(state, state->group, state->group_count, (int)r.strength,
-		             delay, state->now);
 }
 
 /*
@@ -601,8 +592,6 @@ run_instant(state_t *state)
 			state->history[h].t = state->now;
 			state->history[h].node = n;
 			state->history[h].value = state->value[n];
-			if (nl_trace_hook)
-				nl_trace_hook(state, n, state->value[n], state->now);
 			node_changed(state, n);
 			drain_dirty(state);
 		}
@@ -639,7 +628,7 @@ report_oscillation(state_t *state)
 	        max_settle_time, state->live_events, state->now);
 	for (count_t i = 0; i < n && i < 20; i++)
 		fprintf(stderr, "###   node %4u %-26s %u transitions\n",
-		        rank[i][0], nl_node_name ? nl_node_name(rank[i][0]) : "", rank[i][1]);
+		        rank[i][0], "", rank[i][1]);
 
 	fprintf(stderr, "### last %d committed transitions:\n", HISTORY_LEN);
 	const unsigned long first = state->history_next > HISTORY_LEN ?
@@ -648,7 +637,7 @@ report_oscillation(state_t *state)
 		const unsigned long h = i % HISTORY_LEN;
 		fprintf(stderr, "###   t=%llu %4u %-26s -> %d\n",
 		        state->history[h].t, state->history[h].node,
-		        nl_node_name ? nl_node_name(state->history[h].node) : "",
+		        "",
 		        state->history[h].value);
 	}
 	free(rank);

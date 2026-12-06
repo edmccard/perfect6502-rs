@@ -77,19 +77,3 @@ unsigned nl_get_t_charge(void);
 
 /* current simulation time, in time units, monotonically increasing */
 unsigned long long nl_now(state_t *state);
-
-/*
- * Optional trace hook.  Called every time a node's value is actually
- * committed, with the simulation time of the commit.  NULL by default.
- */
-extern void (*nl_trace_hook)(state_t *state, nodenum_t node, BOOL newv, unsigned long long t);
-
-/*
- * Optional node naming hook, used to make the oscillation report readable.
- * perfect6502.c installs one based on nodenames.h.
- */
-extern const char *(*nl_node_name)(nodenum_t node);
-
-/* Optional hook fired after every group resolution, for delay-model debugging. */
-extern void (*nl_eval_hook)(state_t *state, const nodenum_t *group, unsigned count,
-                            int strength, unsigned delay, unsigned long long t);

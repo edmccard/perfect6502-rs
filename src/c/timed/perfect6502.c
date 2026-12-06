@@ -143,8 +143,6 @@ step(void *state)
 void *
 initAndResetChip(void)
 {
-	nl_node_name = node_name;
-
 	/* set up data structures for efficient emulation */
 	nodenum_t nodes = sizeof(netlist_6502_node_is_pullup)/sizeof(*netlist_6502_node_is_pullup);
 	nodenum_t transistors = sizeof(netlist_6502_transdefs)/sizeof(*netlist_6502_transdefs);
