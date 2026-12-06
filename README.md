@@ -8,7 +8,7 @@ A safe rust wrapper for the [perfect6502](https://github.com/mist64/perfect6502)
 library.
 ## Examples
 ```
-use perfect6502_rs::{node, Chip};
+use perfect6502_rs::{node, Chip, Backend};
 
 let mut mem = [0u8; 65536];
 
@@ -16,7 +16,7 @@ let mut mem = [0u8; 65536];
 mem[0] = 0xa9;
 mem[1] = 0x55;
 
-let mut cpu = Chip::new(&mut mem, None);
+let mut cpu = Chip::new(Backend::perfect(), &mut mem, None);
 cpu.run_instruction(&mut mem);
 
 // to show a basic trace of the signals, buses, and registers
