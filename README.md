@@ -1,5 +1,9 @@
 # perfect6502_rs
 
+[![crates.io version](https://img.shields.io/crates/v/perfect6502_rs.svg)](https://crates.io/crates/perfect6502_rs)
+[![crates.io license](https://img.shields.io/crates/l/perfect6502_rs.svg)](https://crates.io/crates/perfect6502_rs)
+[![docs.rs documentation](https://img.shields.io/docsrs/perfect6502_rs.svg)](https://docs.rs/perfect6502_rs)
+
 A safe rust wrapper for the [perfect6502](https://github.com/mist64/perfect6502)
 library.
 ## Examples

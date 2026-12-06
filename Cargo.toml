@@ -1,8 +1,13 @@
 [package]
 name = "perfect6502_rs"
+authors = ["Ed McCardell <edmccard@hotmail.com>"]
+description = "A safe rust wrapper for the perfect6502 library"
 license = "MIT"
-version = "0.1.0"
 edition = "2024"
+version = "1.0.0"
+keywords = ["6502", "emulator"]
+categories = ["emulators", "api-bindings"]
+repository = "https://github.com/edmccard/perfect6502-rs"
 
 [build-dependencies]
 cc = "1.0"
