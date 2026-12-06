@@ -124,42 +124,11 @@ readPC(void *state)
 
 /************************************************************
  *
- * Address Bus and Data Bus Interface
- *
- ************************************************************/
-
-uint8_t memory[65536];
-
-static uint8_t
-mRead(uint16_t a)
-{
-	return memory[a];
-}
-
-static void
-mWrite(uint16_t a, uint8_t d)
-{
-	memory[a] = d;
-}
-
-static inline void
-handleMemory(void *state)
-{
-	if (isNodeHigh(state, rw))
-		writeDataBus(state, mRead(readAddressBus(state)));
-	else
-		mWrite(readAddressBus(state), readDataBus(state));
-}
-
-/************************************************************
- *
  * Main Clock Loop
  *
  ************************************************************/
 
-unsigned long cycle;
-
-void
+BOOL
 step(void *state)
 {
 	BOOL clk = isNodeHigh(state, clk0);
@@ -168,11 +137,7 @@ step(void *state)
 	setNode(state, clk0, !clk);
 	recalcNodeList(state);
 
-	/* handle memory reads and writes */
-	if (!clk)
-		handleMemory(state);
-
-	cycle++;
+	return !clk;
 }
 
 void *
@@ -211,8 +176,6 @@ initAndResetChip(void)
 	setNode(state, res, 1);
 	recalcNodeList(state);
 
-	cycle = 0;
-
 	return state;
 }
 
@@ -236,8 +199,7 @@ chipStatus(void *state)
 	uint8_t d = readDataBus(state);
 	BOOL r_w = isNodeHigh(state, rw);
 
-	printf("halfcyc:%ld phi0:%d AB:%04X D:%02X RnW:%d PC:%04X A:%02X X:%02X Y:%02X SP:%02X P:%02X IR:%02X",
-		   cycle,
+	printf("phi0:%d AB:%04X D:%02X RnW:%d PC:%04X A:%02X X:%02X Y:%02X SP:%02X P:%02X IR:%02X",
 		   clk,
 		   a,
 		   d,
@@ -252,7 +214,7 @@ chipStatus(void *state)
 
 	if (clk) {
 		if (r_w)
-		printf(" R$%04X=$%02X", a, memory[a]);
+		printf(" R$%04X", a);
 		else
 		printf(" W$%04X=$%02X", a, d);
 	}
