@@ -1,7 +1,0 @@
-*.o
-cbmbasic/cbmbasic
-measure
-tests/illegal
-tests/functest
-tests/timetrace
-tests/6502_functional_test.bin
