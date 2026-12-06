@@ -645,13 +645,13 @@ report_oscillation(state_t *state)
 }
 
 void
-recalcNodeList(state_t *state)
+t_recalcNodeList(state_t *state)
 {
 	const simtime_t deadline = state->now + max_settle_time;
 
 	memset(state->fire_count, 0, state->nodes * sizeof(*state->fire_count));
 
-	/* whatever setNode()/writeNodes()/stabilizeChip() marked */
+	/* whatever t_setNode()/t_writeNodes()/t_stabilizeChip() marked */
 	drain_dirty(state);
 
 	for (;;) {
@@ -690,7 +690,7 @@ nl_set_capacitances(state_t *state, const unsigned int *caps, nodenum_t count)
 }
 
 state_t *
-setupNodesAndTransistors(netlist_transdefs *transdefs, BOOL *node_is_pullup,
+t_setupNodesAndTransistors(netlist_transdefs *transdefs, BOOL *node_is_pullup,
                          nodenum_t nodes, nodenum_t transistors,
                          nodenum_t vss, nodenum_t vcc)
 {
@@ -836,7 +836,7 @@ setupNodesAndTransistors(netlist_transdefs *transdefs, BOOL *node_is_pullup,
 }
 
 void
-destroyNodesAndTransistors(state_t *state)
+t_destroyNodesAndTransistors(state_t *state)
 {
 	free(state->pullup);
 	free(state->pulldown);
@@ -861,11 +861,11 @@ destroyNodesAndTransistors(state_t *state)
 }
 
 void
-stabilizeChip(state_t *state)
+t_stabilizeChip(state_t *state)
 {
 	for (nodenum_t i = 0; i < state->nodes; i++)
 		dirty_add(state, i);
-	recalcNodeList(state);
+	t_recalcNodeList(state);
 }
 
 /************************************************************
@@ -875,17 +875,17 @@ stabilizeChip(state_t *state)
  ************************************************************/
 
 void
-setNode(state_t *state, nodenum_t nn, BOOL s)
+t_setNode(state_t *state, nodenum_t nn, BOOL s)
 {
 	state->pullup[nn] = s ? 1 : 0;
 	state->pulldown[nn] = s ? 0 : 1;
 	state->forced[nn] = 1;
 	dirty_add(state, nn);
-	recalcNodeList(state);
+	t_recalcNodeList(state);
 }
 
 BOOL
-isNodeHigh(state_t *state, nodenum_t nn)
+t_isNodeHigh(state_t *state, nodenum_t nn)
 {
 	return state->value[nn];
 }
@@ -897,18 +897,18 @@ isNodeHigh(state_t *state, nodenum_t nn)
  ************************************************************/
 
 unsigned int
-readNodes(state_t *state, int count, nodenum_t *nodelist)
+t_readNodes(state_t *state, int count, nodenum_t *nodelist)
 {
 	unsigned int result = 0;
 	for (int i = count - 1; i >= 0; i--) {
 		result <<= 1;
-		result |= isNodeHigh(state, nodelist[i]);
+		result |= t_isNodeHigh(state, nodelist[i]);
 	}
 	return result;
 }
 
 void
-writeNodes(state_t *state, int count, nodenum_t *nodelist, int v)
+t_writeNodes(state_t *state, int count, nodenum_t *nodelist, int v)
 {
 	for (int i = 0; i < count; i++, v >>= 1) {
 		const nodenum_t nn = nodelist[i];
@@ -917,5 +917,5 @@ writeNodes(state_t *state, int count, nodenum_t *nodelist, int v)
 		state->forced[nn] = 1;
 		dirty_add(state, nn);
 	}
-	recalcNodeList(state);
+	t_recalcNodeList(state);
 }

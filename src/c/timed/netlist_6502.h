@@ -202,7 +202,7 @@ enum {
 
 /* what does the value 2 mean? */
 BOOL
-netlist_6502_node_is_pullup[] = {
+t_netlist_6502_node_is_pullup[] = {
 	1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1,
 	1, 0, 1, 1, 1, 0, 1, 2, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
 	1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0,
@@ -281,7 +281,7 @@ netlist_6502_node_is_pullup[] = {
 };
 
 netlist_transdefs
-netlist_6502_transdefs[] = {
+t_netlist_6502_transdefs[] = {
 	{0, 182, 558},
 	{0, 558, 256},
 	{0, 558, 272},

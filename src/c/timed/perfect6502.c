@@ -45,81 +45,81 @@ node_name(nodenum_t n)
  ************************************************************/
 
 uint16_t
-readAddressBus(void *state)
+t_readAddressBus(void *state)
 {
-	return (uint16_t)readNodes(state, 16, (nodenum_t[]){ ab0, ab1, ab2, ab3, ab4, ab5, ab6, ab7, ab8, ab9, ab10, ab11, ab12, ab13, ab14, ab15 });
+	return (uint16_t)t_readNodes(state, 16, (nodenum_t[]){ ab0, ab1, ab2, ab3, ab4, ab5, ab6, ab7, ab8, ab9, ab10, ab11, ab12, ab13, ab14, ab15 });
 }
 
 uint8_t
-readDataBus(void *state)
+t_readDataBus(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ db0, db1, db2, db3, db4, db5, db6, db7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ db0, db1, db2, db3, db4, db5, db6, db7 });
 }
 
 void
-writeDataBus(void *state, uint8_t d)
+t_writeDataBus(void *state, uint8_t d)
 {
-	writeNodes(state, 8, (nodenum_t[]){ db0, db1, db2, db3, db4, db5, db6, db7 }, d);
+	t_writeNodes(state, 8, (nodenum_t[]){ db0, db1, db2, db3, db4, db5, db6, db7 }, d);
 }
 
 BOOL
-readRW(void *state)
+t_readRW(void *state)
 {
-	return isNodeHigh(state, rw);
+	return t_isNodeHigh(state, rw);
 }
 
 uint8_t
-readA(void *state)
+t_readA(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ a0,a1,a2,a3,a4,a5,a6,a7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ a0,a1,a2,a3,a4,a5,a6,a7 });
 }
 
 uint8_t
-readX(void *state)
+t_readX(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ x0,x1,x2,x3,x4,x5,x6,x7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ x0,x1,x2,x3,x4,x5,x6,x7 });
 }
 
 uint8_t
-readY(void *state)
+t_readY(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ y0,y1,y2,y3,y4,y5,y6,y7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ y0,y1,y2,y3,y4,y5,y6,y7 });
 }
 
 uint8_t
-readP(void *state)
+t_readP(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ p0,p1,p2,p3,p4,p5,p6,p7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ p0,p1,p2,p3,p4,p5,p6,p7 });
 }
 
 uint8_t
-readIR(void *state)
+t_readIR(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ notir0,notir1,notir2,notir3,notir4,notir5,notir6,notir7 }) ^ 0xFF;
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ notir0,notir1,notir2,notir3,notir4,notir5,notir6,notir7 }) ^ 0xFF;
 }
 
 uint8_t
-readSP(void *state)
+t_readSP(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ s0,s1,s2,s3,s4,s5,s6,s7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ s0,s1,s2,s3,s4,s5,s6,s7 });
 }
 
 uint8_t
-readPCL(void *state)
+t_readPCL(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ pcl0,pcl1,pcl2,pcl3,pcl4,pcl5,pcl6,pcl7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ pcl0,pcl1,pcl2,pcl3,pcl4,pcl5,pcl6,pcl7 });
 }
 
 uint8_t
-readPCH(void *state)
+t_readPCH(void *state)
 {
-	return (uint8_t)readNodes(state, 8, (nodenum_t[]){ pch0,pch1,pch2,pch3,pch4,pch5,pch6,pch7 });
+	return (uint8_t)t_readNodes(state, 8, (nodenum_t[]){ pch0,pch1,pch2,pch3,pch4,pch5,pch6,pch7 });
 }
 
 uint16_t
-readPC(void *state)
+t_readPC(void *state)
 {
-	return (uint16_t)((uint16_t)readPCH(state) << 8) | ((uint16_t)readPCL(state));
+	return (uint16_t)((uint16_t)t_readPCH(state) << 8) | ((uint16_t)t_readPCL(state));
 }
 
 /************************************************************
@@ -129,25 +129,25 @@ readPC(void *state)
  ************************************************************/
 
 BOOL
-step(void *state)
+t_step(void *state)
 {
-	BOOL clk = isNodeHigh(state, clk0);
+	BOOL clk = t_isNodeHigh(state, clk0);
 
 	/* invert clock */
-	setNode(state, clk0, !clk);
-	recalcNodeList(state);
+	t_setNode(state, clk0, !clk);
+	t_recalcNodeList(state);
 
 	return !clk;
 }
 
 void *
-initAndResetChip(void)
+t_initAndResetChip(void)
 {
 	/* set up data structures for efficient emulation */
-	nodenum_t nodes = sizeof(netlist_6502_node_is_pullup)/sizeof(*netlist_6502_node_is_pullup);
-	nodenum_t transistors = sizeof(netlist_6502_transdefs)/sizeof(*netlist_6502_transdefs);
-	void *state = setupNodesAndTransistors(netlist_6502_transdefs,
-										   netlist_6502_node_is_pullup,
+	nodenum_t nodes = sizeof(t_netlist_6502_node_is_pullup)/sizeof(*t_netlist_6502_node_is_pullup);
+	nodenum_t transistors = sizeof(t_netlist_6502_transdefs)/sizeof(*t_netlist_6502_transdefs);
+	void *state = t_setupNodesAndTransistors(t_netlist_6502_transdefs,
+										   t_netlist_6502_node_is_pullup,
 										   nodes,
 										   transistors,
 										   vss,
@@ -157,30 +157,30 @@ initAndResetChip(void)
 	                    sizeof(netlist_6502_node_capacitance) /
 	                    sizeof(*netlist_6502_node_capacitance));
 
-	setNode(state, res, 0);
-	setNode(state, clk0, 1);
-	setNode(state, rdy, 1);
-	setNode(state, so, 0);
-	setNode(state, irq, 1);
-	setNode(state, nmi, 1);
+	t_setNode(state, res, 0);
+	t_setNode(state, clk0, 1);
+	t_setNode(state, rdy, 1);
+	t_setNode(state, so, 0);
+	t_setNode(state, irq, 1);
+	t_setNode(state, nmi, 1);
 
-	stabilizeChip(state);
+	t_stabilizeChip(state);
 
 	/* hold RESET for 8 cycles */
 	for (int i = 0; i < 16; i++)
-		step(state);
+		t_step(state);
 
 	/* release RESET */
-	setNode(state, res, 1);
-	recalcNodeList(state);
+	t_setNode(state, res, 1);
+	t_recalcNodeList(state);
 
 	return state;
 }
 
 void
-destroyChip(void *state)
+t_destroyChip(void *state)
 {
-    destroyNodesAndTransistors(state);
+    t_destroyNodesAndTransistors(state);
 }
 
 /************************************************************
@@ -190,25 +190,25 @@ destroyChip(void *state)
  ************************************************************/
 
 void
-chipStatus(void *state)
+t_chipStatus(void *state)
 {
-	BOOL clk = isNodeHigh(state, clk0);
-	uint16_t a = readAddressBus(state);
-	uint8_t d = readDataBus(state);
-	BOOL r_w = isNodeHigh(state, rw);
+	BOOL clk = t_isNodeHigh(state, clk0);
+	uint16_t a = t_readAddressBus(state);
+	uint8_t d = t_readDataBus(state);
+	BOOL r_w = t_isNodeHigh(state, rw);
 
 	printf("phi0:%d AB:%04X D:%02X RnW:%d PC:%04X A:%02X X:%02X Y:%02X SP:%02X P:%02X IR:%02X",
 		   clk,
 		   a,
 		   d,
 		   r_w,
-		   readPC(state),
-		   readA(state),
-		   readX(state),
-		   readY(state),
-		   readSP(state),
-		   readP(state),
-		   readIR(state));
+		   t_readPC(state),
+		   t_readA(state),
+		   t_readX(state),
+		   t_readY(state),
+		   t_readSP(state),
+		   t_readP(state),
+		   t_readIR(state));
 
 	if (clk) {
 		if (r_w)

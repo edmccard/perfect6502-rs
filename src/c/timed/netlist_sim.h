@@ -2,15 +2,15 @@
 #define state_t void
 #endif
 
-state_t *setupNodesAndTransistors(netlist_transdefs *transdefs, BOOL *node_is_pullup, nodenum_t nodes, nodenum_t transistors, nodenum_t vss, nodenum_t vcc);
-void destroyNodesAndTransistors(state_t *state);
-void setNode(state_t *state, nodenum_t nn, BOOL s);
-BOOL isNodeHigh(state_t *state, nodenum_t nn);
-unsigned int readNodes(state_t *state, int count, nodenum_t *nodelist);
-void writeNodes(state_t *state, int count, nodenum_t *nodelist, int v);
+state_t *t_setupNodesAndTransistors(netlist_transdefs *transdefs, BOOL *node_is_pullup, nodenum_t nodes, nodenum_t transistors, nodenum_t vss, nodenum_t vcc);
+void t_destroyNodesAndTransistors(state_t *state);
+void t_setNode(state_t *state, nodenum_t nn, BOOL s);
+BOOL t_isNodeHigh(state_t *state, nodenum_t nn);
+unsigned int t_readNodes(state_t *state, int count, nodenum_t *nodelist);
+void t_writeNodes(state_t *state, int count, nodenum_t *nodelist, int v);
 
-void recalcNodeList(state_t *state);
-void stabilizeChip(state_t *state);
+void t_recalcNodeList(state_t *state);
+void t_stabilizeChip(state_t *state);
 
 /************************************************************
  *
