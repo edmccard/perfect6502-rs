@@ -413,15 +413,15 @@ impl Chip {
         }
     }
 
-    /// True when RDY is low.
+    /// RDY active.
     pub fn rdy(&self) -> bool {
-        unsafe { (self.2.isNodeHigh)(self.0, 89) == 0 }
+        unsafe { (self.2.isNodeHigh)(self.0, 89) != 0 }
     }
 
-    /// Sets RDY low.
+    /// Sets RDY.
     pub fn set_rdy(&mut self, s: bool) {
         unsafe {
-            (self.2.setNode)(self.0, 89, !s as c_uchar);
+            (self.2.setNode)(self.0, 89, s as c_uchar);
         }
     }
 
@@ -495,7 +495,7 @@ impl Display for Chip {
             if self.res() { "R" } else { "r" },
             if self.nmi() { "N" } else { "n" },
             if self.irq() { "I" } else { "i" },
-            if self.rdy() { "*" } else { "," },
+            if !self.rdy() { "*" } else { "," },
             if self.write() { "W" } else { "R" },
             self.addr(),
             self.data(),
