@@ -389,6 +389,18 @@ impl Chip {
         }
     }
 
+    /// SO active.
+    pub fn so(&self) -> bool {
+        unsafe { (self.2.isNodeHigh)(self.0, 1672) == 0 }
+    }
+
+    /// Sets SO.
+    pub fn set_so(&mut self, s: bool) {
+        unsafe {
+            (self.2.setNode)(self.0, 1672, !s as c_uchar);
+        }
+    }
+
     /// NMI active.
     pub fn nmi(&self) -> bool {
         unsafe { (self.2.isNodeHigh)(self.0, 1297) == 0 }

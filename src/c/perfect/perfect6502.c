@@ -146,7 +146,7 @@ initAndResetChip(void)
 	setNode(state, res, 0);
 	setNode(state, clk0, 1);
 	setNode(state, rdy, 1);
-	setNode(state, so, 0);
+	setNode(state, so, 1);
 	setNode(state, irq, 1);
 	setNode(state, nmi, 1);
 
